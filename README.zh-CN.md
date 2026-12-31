@@ -1,15 +1,16 @@
-# 🗒️ DeepSticky — DeepSeek Harness 彩色便利贴
+# 🗒️ DeepSticky — DeepSeek Harness 彩色便利贴，你和 Agent 共用的便签本
 
 [English](README.md) | **简体中文**
 
 **v0.3.1** · DeepSeek Harness `^0.3.0-rc.4`
 
-DeepSeek Harness 右侧工作栏里的彩色便利贴，也是一本给 Agent 读写的全局便签本。随手贴下截图、摘录、提示词和灵感，换会话、重开应用都还在；数据只保存在本机。
+**你和 Agent 共用的便签本。** DeepSeek Harness（DSH）右侧工作栏里的彩色便利贴：你随手贴下截图、摘录、提示词和灵感，Agent 也能帮你存、搜、找回来。换会话、重开应用都还在；数据只保存在本机。
 
 ![DeepSticky — 8 套全局主题](docs/images/themes-overview.png)
 
 ## ✨ 功能
 
+- 🤖 **Agent 可读写** — 你和 Agent 共用的便签本：同一本便签通过 `deepsticky_list`、`deepsticky_read`、`deepsticky_search`、`deepsticky_add`、`deepsticky_update`、`deepsticky_pin` 等工具开放给 Agent，你贴的它能读，它也能帮你存、搜、找回来。
 - 📌 **左侧固定入口** — 最左侧工具栏固定 **DeepSticky** 入口，点一下展开右侧面板，再点收起；不弹窗，中间对话不动。
 - 🎨 **8 套全局主题** — 切换主题时所有已有便签按色位一起换色；新建便签按当前主题六色轮换，底部六颗色点可在主题内换色；深纸自动白字、浅纸自动深墨。
 - 📍 **Pin 固定** — 未固定时 Pin 悬停才出现，纸面保持干净；固定后常驻实心、排在最上，多张按固定先后排序。
@@ -18,7 +19,6 @@ DeepSeek Harness 右侧工作栏里的彩色便利贴，也是一本给 Agent �
 - 🖼️ **贴截图** — 截图直接粘贴到便签上，下方加一句说明。
 - 🌗 **阴影与语言** — 阴影开关与中文 / English 界面；在设置里切换语言会即时预览，二者都在保存后记住。
 - 💾 **明确的保存按钮** — 设置里改的是草稿：选全局配色、拨阴影或切语言后，点右上角绿色 **✓ 保存**。有未保存改动时按钮后有颗小黄点；直接关闭设置或按 `Esc` 会放弃草稿。点保存后主题、阴影、语言一起生效并落盘。
-- 🤖 **Agent 可读写** — 同一本便签通过 `deepsticky_list`、`deepsticky_read`、`deepsticky_search`、`deepsticky_add`、`deepsticky_update`、`deepsticky_pin` 等工具开放给 Agent。
 - 🔒 **只存本机** — 数据在 `~/.dsh/storages/deepsticky/`，不联网、无遥测、不同步。
 
 纸张纹理、贴画、背景纹理即将推出，设置里已留入口。

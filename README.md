@@ -1,15 +1,16 @@
-# 🗒️ DeepSticky — colourful sticky notes for DeepSeek Harness
+# 🗒️ DeepSticky — colourful sticky notes for DeepSeek Harness, a shared notebook you and your agent both read and write
 
 **English** | [简体中文](README.zh-CN.md)
 
 **v0.3.1** · DeepSeek Harness `^0.3.0-rc.4`
 
-Colourful sticky notes in the DeepSeek Harness right sidebar — and a shared notebook your agent can read and write. Paste a screenshot, clip a quote, park a prompt or an idea; it stays put across sessions and restarts, saved only on your own machine.
+**A shared notebook you and your agent both read and write.** Colourful sticky notes in the DeepSeek Harness (DSH) right sidebar: you paste a screenshot, clip a quote, park a prompt or an idea — and your agent can save, search and recall notes for you. It stays put across sessions and restarts, saved only on your own machine.
 
 ![DeepSticky — eight global colour themes](docs/images/themes-overview.png)
 
 ## ✨ Features
 
+- 🤖 **Agent-readable & writable** — a shared notebook you and your agent both read and write: the same notes are exposed to your agent through `deepsticky_list`, `deepsticky_read`, `deepsticky_search`, `deepsticky_add`, `deepsticky_update`, `deepsticky_pin` and friends, so it can save, search and recall notes for you.
 - 📌 **A fixed home in the sidebar** — a permanent **DeepSticky** entry in the left toolbar toggles the right panel. No popups, and your conversation in the middle never moves.
 - 🎨 **Eight global themes** — switch a theme and every existing note recolours in place, slot by slot. New notes cycle through the active palette; the six dots on each note recolour it within the theme. Dark paper gets white ink, light paper gets dark ink, automatically.
 - 📍 **Pin what matters** — unpinned notes stay clean (the pin appears on hover); pinned notes keep a solid pin and sit on top, in pin order.
@@ -18,7 +19,6 @@ Colourful sticky notes in the DeepSeek Harness right sidebar — and a shared no
 - 🖼️ **Screenshots welcome** — paste images straight onto a note, with a caption underneath.
 - 🌗 **Shadows & language** — one switch for note shadows and a 中文 / English interface. Language changes preview instantly inside settings; both choices are remembered after you save.
 - 💾 **Explicit Save** — settings edit a draft. Pick a global palette, toggle shadows or switch language, then press the green **✓ Save** button at the top right. A small yellow dot marks unsaved changes. Closing settings or pressing `Esc` discards the draft; saved settings apply together and survive restarts.
-- 🤖 **Agent-readable** — the same notebook is exposed to your agent through `deepsticky_list`, `deepsticky_read`, `deepsticky_search`, `deepsticky_add`, `deepsticky_update`, `deepsticky_pin` and friends, so it can save and recall notes for you.
 - 🔒 **Local only** — everything lives in `~/.dsh/storages/deepsticky/` on your machine. No network, no telemetry, no sync.
 
 Paper grain, stickers and backdrop textures are on the way — the settings panel already reserves their entries.
