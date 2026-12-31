@@ -1,0 +1,5 @@
+# DeepSticky · right-sidebar sticky notes + agent-readable notebook.
+- insert:
+    - id: deepsticky
+      name: '@local/deepsticky'
+      config: {}

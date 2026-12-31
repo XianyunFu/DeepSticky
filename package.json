@@ -1,0 +1,51 @@
+{
+  "name": "@local/deepsticky",
+  "version": "0.2.0",
+  "private": true,
+  "author": "XianyunFu",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/XianyunFu/DeepSticky.git"
+  },
+  "scripts": {
+    "test": "node tests/store.test.mjs"
+  },
+  "type": "module",
+  "description": "DeepSticky：DeepSeek Harness 右侧工作栏里的彩色便利贴——8 套主题色、Pin 置顶、拖动调高、加粗与荧光高亮，也是给 Agent 读写的全局便签本。",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/store.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "icon.svg",
+    "docs",
+    "lib/themes.js"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

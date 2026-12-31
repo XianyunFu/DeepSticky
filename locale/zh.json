@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DeepSticky",
+    "description": "右侧工作栏里的彩色便利贴，也是给 Agent 读写的全局便签本。左侧固定 DeepSticky 入口切换右侧面板；齿轮里可选 8 套主题、开关阴影（纸张纹理、贴画、背景纹理即将推出）；新便签按当前主题六色轮换，深纸自动白字，旧便签颜色不随切主题改变。支持 Pin 置顶与先后排序、右下角拖动调高、选中文字加粗与荧光高亮，所有设置和状态自动保存在本机并跨会话保留。Agent 可通过 deepsticky_list / read / search / add / update / pin / unpin 等工具读写同一本便签。"
+  }
+}

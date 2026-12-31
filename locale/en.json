@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DeepSticky",
+    "description": "Colourful sticky notes in the right sidebar and a shared notebook for your agent. A fixed DeepSticky entry on the left toggles the right panel; the gear opens settings with eight themes and a shadow switch (paper grain, stickers and backdrop textures are coming soon). New notes cycle through the active theme’s six colours with automatic ink, while existing notes keep their colours when you switch themes. Pin notes with ordered priority, drag the bottom-right grip to resize, and bold or highlight selected text; everything is saved locally across sessions and restarts. Agents read and write the same notes through deepsticky_list, deepsticky_read, deepsticky_search, deepsticky_add, deepsticky_update, deepsticky_pin and related tools."
+  }
+}
