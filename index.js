@@ -122,7 +122,7 @@ export function apply(ctx, config = {}) {
         const note = await store.update(body.id, patch)
         return json({
           ok: true, rev: await store.getRev(), updatedAt: note.updatedAt, text: note.text, html: note.html,
-          color: note.color, height: note.height, pinnedAt: note.pinnedAt,
+          color: note.color, colorIndex: note.colorIndex, height: note.height, pinnedAt: note.pinnedAt,
         })
       } catch (error) { return failure(error) }
     }))
@@ -133,8 +133,14 @@ export function apply(ctx, config = {}) {
         const patch = {}
         if (Object.prototype.hasOwnProperty.call(body, 'themeId')) patch.themeId = body.themeId
         if (Object.prototype.hasOwnProperty.call(body, 'shadows')) patch.shadows = body.shadows
+        if (Object.prototype.hasOwnProperty.call(body, 'language')) patch.language = body.language
         const result = await store.updateSettings(patch)
-        return json({ ok: true, rev: await store.getRev(), settings: { themeId: result.themeId, shadows: result.shadows } })
+        return json({
+          ok: true, rev: await store.getRev(),
+          settings: { themeId: result.themeId, shadows: result.shadows, language: result.language },
+          recolored: result.recolored,
+          notes: result.notes,
+        })
       } catch (error) { return failure(error) }
     }))
 

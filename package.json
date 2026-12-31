@@ -1,6 +1,6 @@
 {
   "name": "@local/deepsticky",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "author": "XianyunFu",
   "license": "MIT",
@@ -12,7 +12,7 @@
     "test": "node tests/store.test.mjs"
   },
   "type": "module",
-  "description": "DeepSticky：DeepSeek Harness 右侧工作栏里的彩色便利贴——8 套主题色、Pin 置顶、拖动调高、加粗与荧光高亮，也是给 Agent 读写的全局便签本。",
+  "description": "DeepSticky：DeepSeek Harness 右侧工作栏里的彩色便利贴——8 套全局主题（切换时已有便签一起换色）、悬停/实心 Pin、拖动调高、中英切换、加粗与荧光高亮，也是给 Agent 读写的全局便签本。",
   "icon": "./icon.svg",
   "exports": {
     ".": "./index.js",

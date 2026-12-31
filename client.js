@@ -1,9 +1,11 @@
 /**
- * DeepSticky v0.2 Client half. (rev 2026-12-31-acceptance)
+ * DeepSticky v0.3 Client half.
  *
  * A native right-sidebar tab plus a fixed left-sidebar launcher that toggles
- * it. Eight colour themes, shadow switch, pin ordering, vertical resizing and
- * a deliberately tiny rich-text dialect (bold + highlighter).
+ * it. Eight global colour themes recolour every existing note, a shadow switch
+ * is shared by notes and New, ordinary notes reveal Pin on hover while pinned
+ * notes stay solid, the UI persists a 中文/English choice, and vertical resize
+ * plus a tiny rich-text dialect (bold + highlighter) complete the surface.
  *
  * React is provided by the page module table; no Harness Client package is
  * imported as a value. Styles are scoped under `.ds-` and unmount with the tab.
@@ -34,7 +36,7 @@ window.__ModuleLoader__.load({
       { id: 'glacier', name: '冰川薄荷', nameEn: 'Glacier Mint', colors: ['#BDE0FE', '#B9FBC0', '#CDB4DB', '#F8F9FA', '#A2D2FF', '#FFC8DD'] },
       { id: 'gray', name: '高级灰', nameEn: 'Premium Gray', colors: ['#343A40', '#6C757D', '#ADB5BD', '#F1FAEE', '#457B9D', '#9D0208'] },
     ]
-    const DEFAULT_SETTINGS = { themeId: 'rainbow', shadows: true }
+    const DEFAULT_SETTINGS = { themeId: 'rainbow', shadows: true, language: 'zh' }
 
     const ZH = {
       guideDescription: '随手贴，关掉会话也还在',
@@ -59,8 +61,10 @@ window.__ModuleLoader__.load({
       emptyTitle: '还没有便签', emptyAction: '新建第一张',
       imageAlt: '便签里贴的图片', imagePreview: '查看图片', closeImage: '关闭大图', missingImage: '图片文件找不到了',
       settingsOpen: '打开设置', settingsClose: '收起设置', settingsTitle: '设置',
-      themeSection: '主题配色', themeHint: '只影响之后新建的便签',
-      shadowsLabel: '便利贴阴影', shadowsHint: '关闭后纸条不再投下阴影',
+      themeSection: '全局配色', themeHint: '全局生效 · 已创建的便签一起换色',
+      shadowsLabel: '便利贴阴影', shadowsHint: '同时控制所有便签与「新建」按钮',
+      languageLabel: '界面语言', languageHint: '立即切换设置与便签界面，并记住选择',
+      languageZh: '中文', languageEn: 'English',
       comingSection: '纸张 / 贴画 / 背景纹理', comingSoon: '即将推出',
       comingPaper: '纸张纹理', comingSticker: '贴画', comingBackground: '背景纹理',
       settingsFailed: '设置没能保存：{error}',
@@ -73,7 +77,7 @@ window.__ModuleLoader__.load({
 
     const EN = {
       guideDescription: 'Quick notes that outlive the chat',
-      subtitle: 'Stored on this device · survives closed sessions',
+      subtitle: 'Stored locally · survives every chat',
       count: '{count} notes', countOne: '{count} note',
       newNote: 'New', newNoteAria: 'New sticky note',
       placeholder: 'Paste a screenshot, text, or just start writing…',
@@ -94,8 +98,10 @@ window.__ModuleLoader__.load({
       emptyTitle: 'No notes yet', emptyAction: 'Make the first one',
       imageAlt: 'Image pasted into a sticky note', imagePreview: 'Image preview', closeImage: 'Close image', missingImage: 'The image file is missing',
       settingsOpen: 'Open settings', settingsClose: 'Close settings', settingsTitle: 'Settings',
-      themeSection: 'Theme colours', themeHint: 'Only affects notes created afterwards',
-      shadowsLabel: 'Note shadows', shadowsHint: 'Turn off to let notes sit flat',
+      themeSection: 'Global palette', themeHint: 'Applies everywhere · existing notes recolour too',
+      shadowsLabel: 'Sticky-note shadows', shadowsHint: 'Controls every note and the New button together',
+      languageLabel: 'Language', languageHint: 'Switches settings and notes instantly, remembered on this device',
+      languageZh: '中文', languageEn: 'English',
       comingSection: 'Paper / stickers / backdrop texture', comingSoon: 'Coming soon',
       comingPaper: 'Paper texture', comingSticker: 'Stickers', comingBackground: 'Backdrop texture',
       settingsFailed: 'Could not save settings: {error}',
@@ -113,6 +119,7 @@ window.__ModuleLoader__.load({
   --ds-shadow-hover:drop-shadow(0 1.2px 1.3px rgba(1,8,16,.38)) drop-shadow(0 10px 14px rgba(1,8,16,.27));
   --ds-shadow-active:drop-shadow(0 1.2px 1.3px rgba(1,8,16,.38)) drop-shadow(0 10px 14px rgba(1,8,16,.27)) drop-shadow(0 22px 28px rgba(1,8,16,.10));
   --ds-shadow-drag:drop-shadow(0 2px 2px rgba(1,8,16,.36)) drop-shadow(0 16px 24px rgba(1,8,16,.34));
+  --ds-new-shadow:inset 0 1px 0 rgba(255,255,255,.72),inset 0 -1px 0 rgba(170,124,0,.22),inset 0 0 0 .5px rgba(255,246,180,.35),0 1px 1.5px rgba(0,8,16,.42),0 6px 14px rgba(0,10,20,.24);
   position:relative;display:flex;flex-direction:column;height:100%;min-height:0;min-width:0;width:100%;
   box-sizing:border-box;overflow:hidden;container-type:inline-size;
   color:var(--dsw-alias-label-primary,#EEF6FA);font-family:var(--ds-sans);
@@ -120,9 +127,9 @@ window.__ModuleLoader__.load({
 }
 .ds-root *,.ds-root *::before,.ds-root *::after{box-sizing:border-box;}
 .ds-root button{font-family:inherit;}
-.ds-root[data-shadows="off"]{--ds-shadow-rest:none;--ds-shadow-hover:none;--ds-shadow-active:none;--ds-shadow-drag:none;}
+.ds-root[data-shadows="off"]{--ds-shadow-rest:none;--ds-shadow-hover:none;--ds-shadow-active:none;--ds-shadow-drag:none;--ds-new-shadow:inset 0 1px 0 rgba(255,255,255,.72),inset 0 -1px 0 rgba(170,124,0,.22),inset 0 0 0 .5px rgba(255,246,180,.35);}
 .ds-root mark{background:linear-gradient(180deg,rgba(255,216,77,0) 8%,#FFD84D 8%,#FFD84D 92%,rgba(255,216,77,0) 92%);color:#241B08!important;border-radius:2px;padding:0 .08em;-webkit-box-decoration-break:clone;box-decoration-break:clone;font-weight:inherit;}
-.ds-root b,.ds-root strong{font-weight:700;}
+.ds-root b,.ds-root strong{font-weight:800;}
 
 /* ---------- header ---------- */
 .ds-header{flex:none;padding:16px 64px 0 26px;}
@@ -148,7 +155,7 @@ window.__ModuleLoader__.load({
   flex:none;margin-top:0;height:36px;padding:0 15px 0 12px;border-radius:10px;border:0;display:inline-flex;align-items:center;gap:5px;
   font-size:14px;font-weight:600;letter-spacing:.35px;color:#2F2607;cursor:pointer;white-space:nowrap;user-select:none;
   background:linear-gradient(180deg,#FFF492 0%,#FFEC74 46%,#FFE358 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.72),inset 0 -1px 0 rgba(170,124,0,.22),inset 0 0 0 .5px rgba(255,246,180,.35),0 1px 1.5px rgba(0,8,16,.42),0 6px 14px rgba(0,10,20,.24);
+  box-shadow:var(--ds-new-shadow);
   transition:transform .12s ease,filter .12s ease;
 }
 .ds-new:hover{filter:brightness(1.035);}
@@ -201,10 +208,12 @@ window.__ModuleLoader__.load({
 .ds-note:hover .ds-act.ds-reveal,.ds-note:focus-within .ds-act.ds-reveal{opacity:.8;pointer-events:auto;}
 .ds-note.ds-empty:not(:hover) .ds-act.ds-reveal{opacity:0;pointer-events:none;}
 .ds-note .ds-act.ds-reveal:focus-visible{opacity:.9;pointer-events:auto;}
-.ds-act.ds-pin{opacity:.62;}
+.ds-act.ds-pin{opacity:0;pointer-events:none;}
+.ds-note:hover .ds-act.ds-pin{opacity:.7;pointer-events:auto;}
+.ds-note .ds-act.ds-pin:focus-visible{opacity:1;pointer-events:auto;}
 .ds-act.ds-pin:hover{opacity:1;}
-.ds-act.ds-pin-on{background:#E5484D;color:#fff;opacity:1;}
-.ds-act.ds-pin-on:hover{background:#D63C42;}
+.ds-act.ds-pin.ds-pin-on{background:#E5484D;color:#fff;opacity:1;pointer-events:auto;box-shadow:0 1px 3px rgba(80,10,15,.28),inset 0 1px 0 rgba(255,255,255,.22);}
+.ds-act.ds-pin.ds-pin-on:hover{background:#D63C42;}
 
 /* ---------- content body ---------- */
 .ds-body{flex:0 0 auto;min-height:27px;min-width:0;}
@@ -299,6 +308,18 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
 .ds-switch:focus-visible{outline:2px solid var(--dsw-alias-label-primary,#EEF6FA);outline-offset:2px;}
 .ds-switch-knob{position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .16s cubic-bezier(.2,.8,.2,1);}
 .ds-switch.ds-on .ds-switch-knob{transform:translateX(17px);}
+.ds-set-language{gap:12px;}
+.ds-lang-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:11px;flex:none;
+  background:color-mix(in srgb,var(--dsw-alias-label-primary,#EEF6FA) 6%,transparent);
+  box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--dsw-alias-label-primary,#EEF6FA) 10%,transparent);}
+.ds-lang-btn{appearance:none;-webkit-appearance:none;margin:0;border:0;height:28px;min-width:58px;padding:0 11px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;color:var(--dsw-alias-label-secondary,#86A2B4);font-family:inherit;font-size:12px;line-height:1;font-weight:600;letter-spacing:.2px;cursor:pointer;
+  transition:background .14s ease,color .14s ease,box-shadow .14s ease,transform .12s ease;}
+.ds-lang-btn:hover{color:var(--dsw-alias-label-primary,#EEF6FA);}
+.ds-lang-btn:active{transform:scale(.985);}
+.ds-lang-btn:focus-visible{outline:2px solid var(--dsw-alias-label-primary,#EEF6FA);outline-offset:1px;}
+.ds-lang-btn.ds-sel{background:color-mix(in srgb,var(--dsw-alias-label-primary,#EEF6FA) 11%,transparent);color:var(--dsw-alias-label-primary,#EEF6FA);
+  box-shadow:inset 0 0 0 .75px color-mix(in srgb,var(--dsw-alias-label-primary,#EEF6FA) 14%,transparent),0 1px 2px rgba(0,0,0,.08);}
 .ds-set-coming{gap:4px;}
 .ds-coming-list{display:flex;flex-direction:column;}
 .ds-coming-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#86A2B4);border-top:.5px solid color-mix(in srgb,var(--dsw-alias-label-primary,#EEF6FA) 8%,transparent);cursor:default;}
@@ -384,8 +405,16 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
         h('path', { d: 'M6 3.6v3.1', stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round' }),
         h('circle', { cx: 6, cy: 8.55, r: .72, fill: 'currentColor' }))
     }
-    function PinGlyph({ size = 15 }) {
-      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' },
+    function PinGlyph({ size = 15, filled = true }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24',
+        fill: filled ? 'currentColor' : 'none',
+        stroke: filled ? 'none' : 'currentColor',
+        strokeWidth: filled ? undefined : 1.7,
+        strokeLinejoin: filled ? undefined : 'round',
+        strokeLinecap: filled ? undefined : 'round',
+        'aria-hidden': 'true', focusable: 'false',
+      },
         h('path', { d: 'M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z' }))
     }
     function GearGlyph({ size = 18 }) {
@@ -752,7 +781,7 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
     }
 
     // --------------------------------------------------------- settings view
-    function SettingsPanel({ t, settings, onTheme, onShadows }) {
+    function SettingsPanel({ t, settings, onTheme, onShadows, onLanguage }) {
       return h('div', { className: 'ds-settings-col' },
         h('h2', { className: 'ds-settings-heading' }, t('settingsTitle')),
         h('section', { className: 'ds-set-card', 'aria-label': t('themeSection') },
@@ -779,6 +808,19 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
             className: 'ds-switch' + (settings.shadows ? ' ds-on' : ''),
             onClick: () => onShadows(!settings.shadows),
           }, h('span', { className: 'ds-switch-knob' }))),
+        h('section', { className: 'ds-set-row ds-set-language', 'aria-label': t('languageLabel') },
+          h('div', { className: 'ds-set-row-text' },
+            h('span', { className: 'ds-set-label' }, t('languageLabel')),
+            h('span', { className: 'ds-set-sub' }, t('languageHint'))),
+          h('div', { className: 'ds-lang-switch', role: 'radiogroup', 'aria-label': t('languageLabel') },
+            [['zh', 'languageZh'], ['en', 'languageEn']].map(([id, key]) => {
+              const selected = (settings.language === 'en' ? 'en' : 'zh') === id
+              return h('button', {
+                key: id, type: 'button', role: 'radio', 'aria-checked': selected, 'data-language-option': id,
+                lang: id === 'zh' ? 'zh-CN' : 'en', className: 'ds-lang-btn' + (selected ? ' ds-sel' : ''),
+                onClick: () => onLanguage(id),
+              }, t(key))
+            }))),
         h('section', { className: 'ds-set-card ds-set-coming', 'aria-label': t('comingSection') },
           h('div', { className: 'ds-set-caption' }, h('span', null, t('comingSection'))),
           h('div', { className: 'ds-coming-list', role: 'list' },
@@ -1031,7 +1073,7 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
                 type: 'button', className: 'ds-act ds-pin' + (pinned ? ' ds-pin-on' : ''), title: t(pinned ? 'unpin' : 'pin'), 'aria-label': t(pinned ? 'unpin' : 'pin'), 'aria-pressed': pinned,
                 onMouseDown: (event) => event.stopPropagation(),
                 onClick: (event) => { event.stopPropagation(); onTogglePin(note.id) },
-              }, h(PinGlyph, { size: 15 })),
+              }, h(PinGlyph, { size: 15, filled: pinned })),
               h('button', {
                 type: 'button', className: 'ds-act ds-reveal ds-copy', title: t('copy'), 'aria-label': t('copy'), disabled: empty,
                 onClick: (event) => { event.stopPropagation(); if (!empty) onCopy(note) },
@@ -1101,10 +1143,6 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
 
     // ------------------------------------------------------------ main board
     function DeepStickyApp(props) {
-      const tProp = props && props.t
-      const activeT = typeof tProp === 'function' ? tProp : tr
-      const tt = useCallback((key, params) => translate(activeT, key, params), [activeT])
-
       const [notes, setNotes] = useState([])
       const [phase, setPhase] = useState('loading')
       const [loadError, setLoadError] = useState('')
@@ -1118,6 +1156,15 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
       const [reloadKey, setReloadKey] = useState(0)
       const [settings, setSettings] = useState(DEFAULT_SETTINGS)
       const [settingsOpen, setSettingsOpen] = useState(false)
+
+      // DeepSticky's own language setting overrides the host locale for every
+      // string in this pane: settings, notes, tooltips, dialogs and dates.
+      const language = settings.language === 'en' ? 'en' : 'zh'
+      const tt = useCallback((key, params) => {
+        const dict = language === 'en' ? EN : ZH
+        const lookup = (name) => dict[name] !== undefined ? dict[name] : EN[name] !== undefined ? EN[name] : ZH[name] !== undefined ? ZH[name] : name
+        return translate(lookup, key, params)
+      }, [language])
 
       const notesRef = useRef([])
       const settingsRef = useRef(DEFAULT_SETTINGS)
@@ -1140,7 +1187,11 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
       const theme = themeFor(settings.themeId)
 
       const applySettings = useCallback((next) => {
-        const merged = { themeId: next && typeof next.themeId === 'string' ? next.themeId : DEFAULT_SETTINGS.themeId, shadows: !next || typeof next.shadows !== 'boolean' ? DEFAULT_SETTINGS.shadows : next.shadows }
+        const merged = {
+          themeId: next && typeof next.themeId === 'string' ? next.themeId : DEFAULT_SETTINGS.themeId,
+          shadows: !next || typeof next.shadows !== 'boolean' ? DEFAULT_SETTINGS.shadows : next.shadows,
+          language: next && next.language === 'en' ? 'en' : 'zh',
+        }
         settingsRef.current = merged
         if (mountedRef.current) setSettings(merged)
       }, [])
@@ -1222,7 +1273,7 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
             notesRef.current = loaded
             revRef.current = Number(data.rev) || 0
             settingsRef.current = data.settings && typeof data.settings === 'object'
-              ? { themeId: typeof data.settings.themeId === 'string' ? data.settings.themeId : DEFAULT_SETTINGS.themeId, shadows: data.settings.shadows !== false }
+              ? { themeId: typeof data.settings.themeId === 'string' ? data.settings.themeId : DEFAULT_SETTINGS.themeId, shadows: data.settings.shadows !== false, language: data.settings.language === 'en' ? 'en' : 'zh' }
               : DEFAULT_SETTINGS
             setNotes(loaded)
             setSettings(settingsRef.current)
@@ -1310,7 +1361,8 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
       const changeColor = useCallback((id, color) => {
         const current = notesRef.current.find((note) => note.id === id)
         if (!current || current.color === color) return
-        applyNotes((list) => list.map((note) => note.id === id ? { ...note, color, updatedAt: Date.now() } : note))
+        const colorIndex = themeFor(settingsRef.current.themeId).colors.indexOf(color)
+        applyNotes((list) => list.map((note) => note.id === id ? { ...note, color, colorIndex: colorIndex < 0 ? note.colorIndex : colorIndex, updatedAt: Date.now() } : note))
         dirtyRef.current.add(id); failedRef.current.delete(id)
         refreshSaving()
         scheduleSave(id)
@@ -1358,22 +1410,38 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
 
       const updateSettings = useCallback(async (patch) => {
         const prev = settingsRef.current
+        const previousNotes = notesRef.current
         const next = { ...prev, ...patch }
+        const themeChanged = typeof patch.themeId === 'string' && patch.themeId !== prev.themeId
         settingsRef.current = next
         setSettings(next)
+        if (themeChanged) {
+          const oldTheme = themeFor(prev.themeId)
+          const newTheme = themeFor(next.themeId)
+          applyNotes((list) => list.map((note) => {
+            let index = oldTheme.colors.indexOf(note.color)
+            if (index < 0) index = Number.isInteger(note.colorIndex) && note.colorIndex >= 0 && note.colorIndex < 6 ? note.colorIndex : 0
+            return { ...note, color: newTheme.colors[index], colorIndex: index }
+          }))
+        }
         try {
           const res = await api('settings', patch)
           if (Number.isFinite(res.rev)) revRef.current = Math.max(revRef.current, res.rev)
           if (res.settings) {
-            const merged = { ...settingsRef.current, themeId: res.settings.themeId, shadows: res.settings.shadows }
+            const merged = { ...settingsRef.current, themeId: res.settings.themeId, shadows: res.settings.shadows, language: res.settings.language === 'en' ? 'en' : 'zh' }
             settingsRef.current = merged
             if (mountedRef.current) setSettings(merged)
           }
+          if (Array.isArray(res.notes)) applyNotes(sortNotes(res.notes))
         } catch (error) {
-          if (settingsRef.current === next) { settingsRef.current = prev; if (mountedRef.current) setSettings(prev) }
+          if (settingsRef.current === next) {
+            settingsRef.current = prev
+            if (mountedRef.current) setSettings(prev)
+            if (themeChanged) applyNotes(previousNotes)
+          }
           if (mountedRef.current) showToast(tt('settingsFailed', { error: error && error.message ? error.message : 'error' }))
         }
-      }, [showToast, tt])
+      }, [applyNotes, showToast, tt])
 
       const toggleSettings = useCallback(() => {
         setSettingsOpen((open) => {
@@ -1517,7 +1585,12 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
           h('button', { type: 'button', className: 'ds-new', style: { marginTop: '8px' }, onClick: () => setReloadKey((v) => v + 1) }, h('span', null, tt('retry'))))
       } else if (settingsOpen) {
         body = h('div', { className: 'ds-settings-scroll', 'data-ds-settings': 'true' },
-          h(SettingsPanel, { t: tt, settings, onTheme: (themeId) => updateSettings({ themeId }), onShadows: (shadows) => updateSettings({ shadows }) }))
+          h(SettingsPanel, {
+            t: tt, settings,
+            onTheme: (themeId) => updateSettings({ themeId }),
+            onShadows: (shadows) => updateSettings({ shadows }),
+            onLanguage: (nextLanguage) => updateSettings({ language: nextLanguage }),
+          }))
       } else if (notes.length === 0) {
         body = h('div', { className: 'ds-empty-state' },
           h('div', { className: 'ds-empty-art', 'aria-hidden': 'true' }, h('div', { className: 'ds-empty-paper' })),
@@ -1555,7 +1628,7 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
         h('img', { className: 'ds-lightbox-img', src: lightbox.src, alt: tt('imageAlt'), draggable: false }))
 
       const rootStyle = { '--ds-theme-first': theme.colors[0], '--ds-theme-first-ink': inkFor(theme.colors[0]).color }
-      return h('section', { className: 'ds-root', 'data-deepsticky': 'root', 'data-shadows': settings.shadows ? 'on' : 'off', 'data-theme': settings.themeId, 'data-settings-open': settingsOpen ? 'true' : 'false', 'aria-label': 'DeepSticky', style: rootStyle },
+      return h('section', { className: 'ds-root', 'data-deepsticky': 'root', 'data-shadows': settings.shadows ? 'on' : 'off', 'data-theme': settings.themeId, 'data-language': language, 'data-settings-open': settingsOpen ? 'true' : 'false', 'aria-label': 'DeepSticky', style: rootStyle },
         style, header, body, toastView, lightboxView)
     }
 

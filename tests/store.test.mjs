@@ -5,9 +5,10 @@ import path from 'node:path'
 import {
   DeepStickyStore, DeepStickyError, THEMES, LEGACY_COLOR_HEX, themeById, inkForHex,
   htmlFromPlain, sanitizeRichHtml, richHtmlToPlain, normalizeThemeColor, MIN_NOTE_HEIGHT, MAX_NOTE_HEIGHT,
+  SCHEMA_VERSION, COLOR_SLOT_COUNT, colorSlotForHex, SUPPORTED_LANGUAGES,
 } from '../lib/store.js'
 
-const dir = await mkdtemp(path.join(os.tmpdir(), 'deepsticky-v2-'))
+const dir = await mkdtemp(path.join(os.tmpdir(), 'deepsticky-v3-'))
 let seq = 0
 const ids = () => 'id-' + String(++seq).padStart(6, '0')
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
@@ -16,11 +17,17 @@ try {
   const now = () => ++clock
   const store = new DeepStickyStore({ config: { dataDir: dir }, idFactory: ids, now })
 
-  // ---------- theme catalogue ----------
+  // ---------- theme catalogue & global slots ----------
+  assert.equal(SCHEMA_VERSION, 3); assert.equal(COLOR_SLOT_COUNT, 6)
+  assert.deepEqual([...SUPPORTED_LANGUAGES], ['zh', 'en'])
   assert.equal(THEMES.length, 8)
   assert.deepEqual(THEMES.map(t => t.name), ['彩虹糖', '深海玻璃', '樱花奶白', '暗夜宫廷', '马卡龙', '秋日枫糖', '冰川薄荷', '高级灰'])
   assert.equal(new Set(THEMES.map(t => t.id)).size, 8)
-  for (const t of THEMES) { assert.equal(t.colors.length, 6); assert.equal(new Set(t.colors).size, 6); for (const c of t.colors) assert.match(c, /^#[0-9A-F]{6}$/) }
+  for (const t of THEMES) {
+    assert.equal(t.colors.length, 6); assert.equal(new Set(t.colors).size, 6)
+    for (const c of t.colors) assert.match(c, /^#[0-9A-F]{6}$/)
+    t.colors.forEach((c, i) => assert.equal(colorSlotForHex(c, t.id), i, 'palette colour maps to its slot in its own theme'))
+  }
   assert.deepEqual(themeById('rainbow').colors, ['#FFE066', '#FFB3C6', '#A8E6CF', '#C5F0A4', '#DCC6F5', '#A9D6F5'])
   assert.deepEqual(themeById('deepsea').colors, ['#1B3A5F', '#2A9D8F', '#89C2D9', '#EAF6FB', '#FFB4A2', '#E9C46A'])
   assert.deepEqual(themeById('sakura').colors, ['#FFD6E0', '#FFF8EE', '#C7D8EA', '#CDEAC0', '#E3D0F5', '#FFD8B8'])
@@ -29,33 +36,46 @@ try {
   assert.deepEqual(themeById('maple').colors, ['#D97D54', '#E9B44C', '#C8A88A', '#A3B18A', '#B5654D', '#F2E3C9'])
   assert.deepEqual(themeById('glacier').colors, ['#BDE0FE', '#B9FBC0', '#CDB4DB', '#F8F9FA', '#A2D2FF', '#FFC8DD'])
   assert.deepEqual(themeById('gray').colors, ['#343A40', '#6C757D', '#ADB5BD', '#F1FAEE', '#457B9D', '#9D0208'])
+  Object.keys(LEGACY_COLOR_HEX).forEach((name, i) => assert.equal(colorSlotForHex(LEGACY_COLOR_HEX[name]), i))
+  assert.equal(colorSlotForHex('#123456'), null); assert.equal(colorSlotForHex(undefined), null)
+  assert.equal(colorSlotForHex('#FFC8DD', 'macaron'), 0)
+  assert.equal(colorSlotForHex('#FFC8DD', 'glacier'), 5, 'previous active theme disambiguates the shared pink')
   // dark papers → white ink, light papers → dark ink
   for (const hex of ['#1B3A5F', '#2A9D8F', '#7B2D43', '#4A306D', '#22304A', '#B5654D', '#343A40', '#6C757D', '#457B9D', '#9D0208']) assert.equal(inkForHex(hex).color, '#FFFFFF', hex)
   for (const hex of ['#FFE066', '#FFB3C6', '#89C2D9', '#EAF6FB', '#D97D54', '#E9B44C', '#ADB5BD', '#F1FAEE', '#F8F9FA', '#FFC8DD']) assert.equal(inkForHex(hex).color, '#1F1B16', hex)
 
   // ---------- fresh state ----------
-  assert.deepEqual(await store.getSettings(), { themeId: 'rainbow', shadows: true })
+  assert.deepEqual(await store.getSettings(), { themeId: 'rainbow', shadows: true, language: 'zh' })
   let r = await store.list('active')
   assert.equal(r.rev, 0); assert.equal(r.notes.length, 0)
 
-  // ---------- new notes rotate through current theme, explicit colour must be in theme ----------
+  // ---------- new notes rotate through active theme and own their slot ----------
   const first = []
   for (let i = 0; i < 7; i++) first.push(await store.create({ text: 'rotate ' + i }))
   assert.deepEqual(first.slice(0, 6).map(n => n.color), THEMES[0].colors)
-  assert.equal(first[6].color, '#FFE066', 'seventh note wraps to first colour')
+  assert.deepEqual(first.slice(0, 6).map(n => n.colorIndex), [0, 1, 2, 3, 4, 5])
+  assert.equal(first[6].color, '#FFE066', 'seventh note wraps to first colour'); assert.equal(first[6].colorIndex, 0)
   assert.ok(first.every(n => n.pinnedAt === 0 && n.height === null))
   assert.equal(first[0].html, 'rotate 0')
   await assert.rejects(() => store.create({ text: 'bad', color: '#1B3A5F' }), /not in the current theme/)
   await assert.rejects(() => store.create({ text: 'bad', color: 'yellow' }), /not a #RRGGBB/)
   const explicit = await store.create({ text: 'explicit', color: '#a9d6f5' })
-  assert.equal(explicit.color, '#A9D6F5')
+  assert.equal(explicit.color, '#A9D6F5'); assert.equal(explicit.colorIndex, 5)
   assert.equal(normalizeThemeColor('#ffb3c6', THEMES[0]), '#FFB3C6')
 
-  // switch theme only affects new notes
+  // ---------- v0.3 global theme: switch recolours every existing note in place ----------
+  const originalEditStamp = first[0].updatedAt
   let s = await store.updateSettings({ themeId: 'deepsea' })
-  assert.equal(s.themeId, 'deepsea'); assert.equal(s.shadows, true)
-  const before = await store.get(explicit.id)
-  assert.equal(before.color, '#A9D6F5', 'existing colours survive theme change')
+  assert.equal(s.themeId, 'deepsea'); assert.equal(s.shadows, true); assert.equal(s.language, 'zh')
+  assert.equal(s.recolored, 8, 'all seven rotated notes plus the explicit note adopt Deep Sea colours')
+  assert.equal(s.notes.length, 8); assert.deepEqual(s.notes.find(n => n.id === explicit.id).color, '#E9C46A')
+  for (const draft of [first[0], first[1], first[2], first[3], first[4], first[5]]) {
+    const live = await store.get(draft.id)
+    assert.equal(live.color, themeById('deepsea').colors[live.colorIndex])
+    assert.equal(live.colorIndex, draft.colorIndex)
+  }
+  assert.equal((await store.get(first[0].id)).updatedAt, originalEditStamp, 'global recolour does not rewrite content timestamp')
+  assert.deepEqual(await store.getSettings(), { themeId: 'deepsea', shadows: true, language: 'zh' })
   const deep1 = await store.create({ text: 'deep 1' })
   const deep2 = await store.create({ text: 'deep 2' })
   assert.equal(deep1.color, '#1B3A5F'); assert.equal(deep2.color, '#2A9D8F')
@@ -63,21 +83,34 @@ try {
   await assert.rejects(() => store.create({ text: 'old theme', color: '#FFE066' }), /not in the current theme/)
   await assert.rejects(() => store.update(deep1.id, { color: '#FFE066' }), /not in the current theme/)
   const recol = await store.update(deep1.id, { color: '#EAF6FB' })
-  assert.equal(recol.color, '#EAF6FB')
+  assert.equal(recol.color, '#EAF6FB'); assert.equal(recol.colorIndex, 3)
   await assert.rejects(() => store.update(deep1.id, { color: 'pink' }), /not a #RRGGBB/)
-  // per-theme rotation remembers where it left off
+
+  // per-theme creation pointers stay independent; switching back remaps by remembered slot
   await store.updateSettings({ themeId: 'rainbow' })
+  assert.equal((await store.get(deep1.id)).color, '#C5F0A4', 'manually chosen slot 3 follows Rainbow')
+  assert.equal((await store.get(deep2.id)).color, '#FFB3C6', 'auto slot 1 follows Rainbow')
+  assert.equal((await store.get(explicit.id)).color, '#A9D6F5', 'slot 5 follows Rainbow')
   const rainbowNext = await store.create({ text: 'rainbow resumes' })
-  assert.equal(rainbowNext.color, '#FFB3C6', 'rainbow rotation resumed at index 1 after explicit create did not advance it')
+  assert.equal(rainbowNext.color, '#FFB3C6', 'Rainbow consumption pointer resumed at slot 1 after seven auto notes')
+  assert.equal(rainbowNext.colorIndex, 1)
   await store.updateSettings({ themeId: 'deepsea' })
+  assert.equal((await store.get(deep1.id)).color, '#EAF6FB', 'slot 3 returns to Deep Sea #EAF6FB')
   const deep3 = await store.create({ text: 'deep 3' })
-  assert.equal(deep3.color, '#89C2D9')
-  // shadow toggle persists
+  assert.equal(deep3.color, '#89C2D9', 'Deep Sea pointer resumes at its third colour')
+  assert.equal(deep3.colorIndex, 2)
+
+  // shadow + language settings persist; none of them touches note content
   s = await store.updateSettings({ shadows: false })
-  assert.deepEqual(s, { themeId: 'deepsea', shadows: false, rotation: s.rotation })
-  assert.equal((await new DeepStickyStore({ config: { dataDir: dir } }).getSettings()).shadows, false)
+  assert.equal(s.shadows, false); assert.equal(s.themeId, 'deepsea'); assert.equal(s.recolored, 0)
+  s = await store.updateSettings({ language: 'en' })
+  assert.equal(s.language, 'en'); assert.equal(s.shadows, false)
+  assert.deepEqual(await store.getSettings(), { themeId: 'deepsea', shadows: false, language: 'en' })
+  assert.deepEqual(await new DeepStickyStore({ config: { dataDir: dir } }).getSettings(), { themeId: 'deepsea', shadows: false, language: 'en' })
   await assert.rejects(() => store.updateSettings({ themeId: 'nope' }), /unknown theme/)
   await assert.rejects(() => store.updateSettings({ shadows: 'yes' }), /shadows must be true or false/)
+  await assert.rejects(() => store.updateSettings({ language: 'fr' }), /unknown language/)
+  await assert.rejects(() => store.updateSettings({ language: 'zh-CN' }), /unknown language/)
   await assert.rejects(() => store.updateSettings({ texture: 'paper' }), /unknown setting/)
   await assert.rejects(() => store.updateSettings({}), /nothing to update/)
 
@@ -103,7 +136,6 @@ try {
   await assert.rejects(() => store.update('missing', { text: 'x' }), /was not found/)
 
   // ---------- pin ordering ----------
-  // fresh dedicated notebook for deterministic pin order
   const pinDir = await mkdtemp(path.join(os.tmpdir(), 'deepsticky-pin-'))
   const pinStore = new DeepStickyStore({ config: { dataDir: pinDir }, idFactory: ids, now })
   const a = await pinStore.create({ text: 'a' }); const b = await pinStore.create({ text: 'b' }); const c = await pinStore.create({ text: 'c' })
@@ -114,17 +146,16 @@ try {
   assert.deepEqual((await pinStore.list()).notes.map(n => n.text), ['a', 'c', 'b'], 'pinned ascending by pin time first')
   const d = await pinStore.create({ text: 'd' })
   assert.deepEqual((await pinStore.list()).notes.map(n => n.text), ['a', 'c', 'd', 'b'], 'new unpinned sits newest-first below pins')
-  // pinning again keeps position; unpin + re-pin moves to end of pinned
   const again = await pinStore.setPinned(a.id, true); assert.equal(again.pinnedAt, pa.pinnedAt)
   await pinStore.setPinned(a.id, false)
   assert.deepEqual((await pinStore.list()).notes.map(n => n.text), ['c', 'd', 'b', 'a'])
   const reA = await pinStore.setPinned(a.id, true); assert.ok(reA.pinnedAt > pc.pinnedAt)
   assert.deepEqual((await pinStore.list()).notes.map(n => n.text), ['c', 'a', 'd', 'b'])
-  // state survives reload
   const pinReload = new DeepStickyStore({ config: { dataDir: pinDir } })
   assert.deepEqual((await pinReload.list()).notes.map(n => n.text), ['c', 'a', 'd', 'b'])
   assert.deepEqual((await pinReload.list()).notes.map(n => n.pinnedAt > 0), [true, true, false, false])
-  // trash refuses pin; restore keeps pin state
+  await pinReload.updateSettings({ themeId: 'gray' })
+  assert.ok((await pinReload.list()).notes.every(n => n.color === themeById('gray').colors[n.colorIndex]), 'pinned notes recolour too')
   await pinReload.trash(c.id)
   await assert.rejects(() => pinReload.setPinned(c.id, false), /in Trash/)
   await pinReload.restore(c.id)
@@ -154,13 +185,15 @@ try {
   await assert.rejects(() => store.addImages(first[3].id, [{ mime: 'image/jpeg', dataBase64: png }]), /image content is image\/png/)
   await assert.rejects(() => store.addImages(first[3].id, []), /one or more/)
 
-  // ---------- trash / restore preserves rich state ----------
+  // ---------- trash / restore preserves rich state & slot ----------
   const richTrashed = await store.trash(first[0].id)
   assert.equal(richTrashed.status, 'trash')
   await assert.rejects(() => store.update(first[0].id, { text: 'nope' }), /in Trash/)
   const richRestored = await store.restore(first[0].id)
   assert.equal(richRestored.status, 'active')
   assert.equal(richRestored.text, 'plain <text> only\nsecond')
+  await store.updateSettings({ themeId: 'maple' })
+  assert.equal((await store.get(first[0].id)).color, themeById('maple').colors[0], 'restored note follows the new global theme')
   await store.archive(first[1].id)
   assert.ok((await store.list('archive')).notes.some(n => n.id === first[1].id))
   const archivedEdit = await store.update(first[1].id, { text: 'archived edit allowed' })
@@ -171,7 +204,9 @@ try {
   const beforeReload = await store.list('active', 100)
   const revBefore = await store.getRev()
   const raw = JSON.parse(await readFile(path.join(dir, 'notes.json'), 'utf8'))
-  assert.equal(raw.version, 2); assert.equal(raw.rev, revBefore)
+  assert.equal(raw.version, SCHEMA_VERSION); assert.equal(raw.rev, revBefore)
+  assert.ok(raw.notes.every(n => Number.isInteger(n.colorIndex) && n.color === themeById('maple').colors[n.colorIndex]))
+  assert.equal(raw.settings.language, 'en'); assert.equal(raw.settings.shadows, false)
   assert.equal(raw.notes.some(n => n.images && n.images[0] && n.images[0].dataUrl), false)
   const second = new DeepStickyStore({ config: { dataDir: dir } })
   const afterReload = await second.list('active', 100)
@@ -183,7 +218,7 @@ try {
   const persistedRich = afterReload.notes.find(n => n.id === first[0].id)
   assert.equal(persistedRich.html, 'plain &lt;text&gt; only<br>second')
 
-  // ---------- concurrent creates serialise; every colour slot lands ----------
+  // ---------- concurrent creates serialise after a global theme switch ----------
   await second.updateSettings({ themeId: 'macaron' })
   const raced = await Promise.all(Array.from({ length: 12 }, (_, i) => second.create({ text: 'race ' + i })))
   assert.equal(new Set(raced.map(n => n.id)).size, 12)
@@ -191,7 +226,7 @@ try {
   const racedRaw = JSON.parse(await readFile(path.join(dir, 'notes.json'), 'utf8'))
   assert.deepEqual(racedRaw.rotation.macaron, 0)
 
-  // ---------- v0.1 migration ----------
+  // ---------- v0.1 migration adopts the default global theme ----------
   const migDir = await mkdtemp(path.join(os.tmpdir(), 'deepsticky-mig-'))
   await mkdir(path.join(migDir, 'attachments'), { recursive: true })
   await writeFile(path.join(migDir, 'notes.json'), JSON.stringify({
@@ -200,17 +235,49 @@ try {
       { id: 'legacy-2', text: 'pink old', color: 'pink', images: [], status: 'active', createdAt: 1500, updatedAt: 1600 },
     ],
   }))
-  const migrated = await new DeepStickyStore({ config: { dataDir: migDir } })
+  const migrated = new DeepStickyStore({ config: { dataDir: migDir } })
   const mres = await migrated.list('active', 100)
   assert.equal(mres.rev, 9); assert.equal(mres.total, 2)
   const l1 = mres.notes.find(n => n.id === 'legacy-1')
-  assert.equal(l1.color, LEGACY_COLOR_HEX.yellow); assert.equal(l1.html, 'old line 1<br>old line 2'); assert.equal(l1.height, null); assert.equal(l1.pinnedAt, 0)
-  assert.equal(mres.notes.find(n => n.id === 'legacy-2').color, LEGACY_COLOR_HEX.pink)
-  assert.deepEqual(await migrated.getSettings(), { themeId: 'rainbow', shadows: true })
-  // first new v2 note after migration starts rainbow rotation at first colour; legacy yellow stays old hex
+  assert.equal(l1.color, themeById('rainbow').colors[0]); assert.equal(l1.colorIndex, 0)
+  assert.equal(l1.html, 'old line 1<br>old line 2'); assert.equal(l1.height, null); assert.equal(l1.pinnedAt, 0)
+  assert.equal(mres.notes.find(n => n.id === 'legacy-2').color, themeById('rainbow').colors[1])
+  assert.deepEqual(await migrated.getSettings(), { themeId: 'rainbow', shadows: true, language: 'zh' })
   await migrated.updateSettings({ themeId: 'gray' })
-  assert.equal((await migrated.get(mres.notes[0].id)).color.startsWith('#'), true)
+  assert.equal((await migrated.get(l1.id)).color, themeById('gray').colors[0])
+  assert.equal((await migrated.get(mres.notes.find(n => n.id === 'legacy-2').id)).color, themeById('gray').colors[1])
+  assert.equal((await migrated.create({ text: 'after global switch' })).color, themeById('gray').colors[0])
   await rm(migDir, { recursive: true, force: true })
+
+  // ---------- v0.2 upgrade: mixed old palettes become one global palette ----------
+  const upDir = await mkdtemp(path.join(os.tmpdir(), 'deepsticky-upgrade-'))
+  await mkdir(path.join(upDir, 'attachments'), { recursive: true })
+  await writeFile(path.join(upDir, 'notes.json'), JSON.stringify({
+    version: 2, rev: 42, pinSeq: 1,
+    settings: { themeId: 'deepsea', shadows: false },
+    rotation: { deepsea: 2 },
+    notes: [
+      { id: 'mixed-1', text: 'old rainbow yellow', html: 'old rainbow yellow', color: '#FFE066', images: [], height: 240, pinnedAt: 0, status: 'active', createdAt: 3000, updatedAt: 3000 },
+      { id: 'mixed-2', text: 'deep sea teal', html: 'deep sea teal', color: '#2A9D8F', images: [], height: null, pinnedAt: 1, status: 'active', createdAt: 2000, updatedAt: 2000 },
+      { id: 'mixed-3', text: 'old maple red', html: 'old maple red', color: '#B5654D', images: [], height: null, pinnedAt: 0, status: 'archived', createdAt: 1000, updatedAt: 1000 },
+    ],
+  }))
+  const upgraded = new DeepStickyStore({ config: { dataDir: upDir } })
+  const upActive = await upgraded.list('active', 100)
+  assert.equal(upActive.rev, 42)
+  assert.deepEqual(await upgraded.getSettings(), { themeId: 'deepsea', shadows: false, language: 'zh' })
+  assert.deepEqual(upActive.notes.map(n => [n.id, n.color, n.colorIndex]), [
+    ['mixed-2', '#2A9D8F', 1], ['mixed-1', '#1B3A5F', 0],
+  ])
+  assert.equal((await upgraded.get('mixed-3')).color, '#FFB4A2', 'archived notes follow slot 4 into Deep Sea as well')
+  const upSwitch = await upgraded.updateSettings({ themeId: 'gray' })
+  assert.equal(upSwitch.recolored, 3)
+  assert.equal((await upgraded.get('mixed-1')).color, '#343A40')
+  assert.equal((await upgraded.get('mixed-2')).color, '#6C757D')
+  assert.equal((await upgraded.get('mixed-3')).color, '#457B9D')
+  const upRaw = JSON.parse(await readFile(path.join(upDir, 'notes.json'), 'utf8'))
+  assert.equal(upRaw.version, 3); assert.ok(upRaw.notes.every(n => Number.isInteger(n.colorIndex)))
+  await rm(upDir, { recursive: true, force: true })
 
   // ---------- corrupt notebook is preserved, not overwritten ----------
   const dir2 = await mkdtemp(path.join(os.tmpdir(), 'deepsticky-corrupt-'))
@@ -220,7 +287,7 @@ try {
   assert.ok((await readdir(dir2)).some(n => n.startsWith('notes.json.corrupt-')))
   await rm(dir2, { recursive: true, force: true })
 
-  console.log('DeepSticky v2 store tests passed')
+  console.log('DeepSticky v3 store tests passed')
 } finally {
   await rm(dir, { recursive: true, force: true })
 }
