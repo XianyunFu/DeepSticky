@@ -1,6 +1,6 @@
 # 🗒️ DeepSticky — colourful sticky notes for DeepSeek Harness
 
-**English** | [简体中文](#-简体中文)
+**English** | [简体中文](README.zh-CN.md)
 
 Colourful sticky notes in the DeepSeek Harness right sidebar — and a shared notebook your agent can read and write. Paste a screenshot, clip a quote, park a prompt or an idea; it stays put across sessions and restarts, saved only on your own machine.
 
@@ -56,47 +56,5 @@ Restart DeepSeek Harness, then click **DeepSticky** in the left toolbar. Require
 DeepSticky is a standard DeepSeek Harness (dsh) bundle: a host side (`index.js` + `lib/store.js`) that owns local storage and the `deepsticky_*` agent tools, and a client side (`client.js`) that renders the left entry, the right panel and the settings. Notes, colours, pins, heights and settings are written atomically to a single local JSON file; a corrupt file is backed up, never overwritten. Rich text is a minimal, sanitised dialect — only `<b>`, `<mark>` and `<br>` survive.
 
 ## 📄 License
-
-[MIT](LICENSE) © 2026 XianyunFu
-
----
-
-## 🗒️ 简体中文
-
-DeepSeek Harness 右侧工作栏里的彩色便利贴，也是一本给 Agent 读写的全局便签本。随手贴下截图、摘录、提示词和灵感，换会话、重开应用都还在；数据只保存在本机。
-
-![DeepSticky — 8 套全局主题](docs/images/themes-overview.png)
-
-### ✨ 功能
-
-- 📌 **左侧固定入口** — 最左侧工具栏固定 **DeepSticky** 入口，点一下展开右侧面板，再点收起；不弹窗，中间对话不动。
-- 🎨 **8 套全局主题** — 切换主题时所有已有便签按色位一起换色；新建便签按当前主题六色轮换，底部六颗色点可在主题内换色；深纸自动白字、浅纸自动深墨。
-- 📍 **Pin 固定** — 未固定时 Pin 悬停才出现，纸面保持干净；固定后常驻实心、排在最上，多张按固定先后排序。
-- ↕️ **拖动调高** — 右下角握柄拖动调整高度，松手保存，重启记住。
-- ✏️ **加粗与荧光高亮** — 选中文字点 **B** 或荧光笔即可，没有复杂富文本工具栏。
-- 🖼️ **贴截图** — 截图直接粘贴到便签上，下方加一句说明。
-- 🌗 **阴影与语言** — 阴影开关、中文 / English 界面即时切换，都记住选择。
-- 🤖 **Agent 可读写** — 同一本便签通过 `deepsticky_list`、`deepsticky_read`、`deepsticky_search`、`deepsticky_add`、`deepsticky_update`、`deepsticky_pin` 等工具开放给 Agent。
-- 🔒 **只存本机** — 数据在 `~/.dsh/storages/deepsticky/`，不联网、无遥测、不同步。
-
-纸张纹理、贴画、背景纹理即将推出，设置里已留入口。
-
-### 🎨 主题
-
-彩虹糖 Rainbow Candy · 深海玻璃 Deep Sea Glass · 樱花奶白 Sakura Cream · 暗夜宫廷 Midnight Court · 马卡龙 Macaron · 秋日枫糖 Autumn Maple · 冰川薄荷 Glacier Mint · 高级灰 Premium Gray（色值见上方英文表）。
-
-### 📦 安装
-
-```bash
-dsh plugin --profile web add github:XianyunFu/DeepSticky
-```
-
-重启 DeepSeek Harness，点左侧工具栏的 **DeepSticky** 即可。要求 DeepSeek Harness `^0.3.0-rc.4`；无构建步骤、无 npm 依赖，源码即运行文件。
-
-### 🔍 工作原理
-
-DeepSticky 是标准 DeepSeek Harness（dsh）bundle：Host 端（`index.js` + `lib/store.js`）管本地存储与 `deepsticky_*` Agent 工具，Client 端（`client.js`）渲染左侧入口、右侧面板与设置。便签、颜色、Pin、高度与设置原子写入本机单个 JSON；文件损坏时改名备份、不覆盖。富文本是最小受控方言，只保留 `<b>`、`<mark>`、`<br>`。
-
-### 📄 许可证
 
 [MIT](LICENSE) © 2026 XianyunFu
