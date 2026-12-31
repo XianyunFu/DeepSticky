@@ -135,11 +135,15 @@ export function apply(ctx, config = {}) {
         if (Object.prototype.hasOwnProperty.call(body, 'shadows')) patch.shadows = body.shadows
         if (Object.prototype.hasOwnProperty.call(body, 'language')) patch.language = body.language
         const result = await store.updateSettings(patch)
+        // Settings can recolour notes that carry pasted images. Return the same
+        // hydrated shape as /state so the panel never replaces live data URLs
+        // with metadata-only image refs (which would flash "image missing").
+        const hydratedNotes = await Promise.all(result.notes.map((note) => store.hydrate(note)))
         return json({
           ok: true, rev: await store.getRev(),
           settings: { themeId: result.themeId, shadows: result.shadows, language: result.language },
           recolored: result.recolored,
-          notes: result.notes,
+          notes: hydratedNotes,
         })
       } catch (error) { return failure(error) }
     }))

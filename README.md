@@ -2,7 +2,7 @@
 
 **DeepSeek Harness 右侧工作栏里的彩色便利贴，也是一本给 Agent 读写的全局便签本。**
 
-版本 **v0.3.0** · 运行环境 DeepSeek Harness `^0.3.0-rc.4` · 数据只保存在本机。
+版本 **v0.3.1** · 运行环境 DeepSeek Harness `^0.3.0-rc.4` · 数据只保存在本机。
 
 DeepSticky 把彩色纸条放进 DSH 右边的原生工作栏：随手贴下截图、摘录、提示词和灵感，换会话、重开应用都还在。左侧工具栏固定 `DeepSticky` 入口，点一下展开右侧面板，再点收起，不弹窗、不打断中间对话。同一本便签也开放给 Agent 直接读写。
 
@@ -12,6 +12,7 @@ DeepSticky 把彩色纸条放进 DSH 右边的原生工作栏：随手贴下截�
 
 ## 目录
 
+- [v0.3.1 修复与保存](#v031-修复与保存)
 - [v0.3 更新内容](#v03-更新内容)
 - [功能说明](#功能说明)
 - [8 套主题配色表](#8-套主题配色表)
@@ -22,6 +23,37 @@ DeepSticky 把彩色纸条放进 DSH 右边的原生工作栏：随手贴下截�
 - [代码结构](#代码结构)
 - [测试与验收](#测试与验收)
 - [已知边界](#已知边界)
+
+## v0.3.1 修复与保存
+
+### 修复：图片偶发显示「图片文件找不到了」，过一会儿又恢复
+
+**原因**：v0.3.0 的全局配色由 `/api/deepsticky/settings` 提交，这个响应把已换色的便签以“仅元数据”形式返回，里面的 `images[]` 只有 id、尺寸、MIME、文件名，没有 UI 真正显示的 `dataUrl`。Client 收到后又用这份列表整体替换了内存里的便签，渲染层看到“有图片引用但没有内嵌数据”，误判成文件丢失并闪出警告；下一次 `rev` 变化触发 `/state` 重新读取附件并编码为 data URL 后，图片又恢复。另一条可能路径是粘贴图片尚在上传/编码时，较早启动的后台轮询带着旧 `rev` 的 `/state` 在图片响应之后才返回，把刚贴好的图片覆盖掉。附件文件本身一直在磁盘上。
+
+v0.3.1 从四处收口：
+
+1. **Host `/settings` 响应带完整图片数据**：更新设置后对返回的每张便签执行 `store.hydrate()`（与 `/state` 同一形状），再并行返回带 `dataUrl` 的活跃便签。
+2. **Client 不再用纯元数据覆盖本地图片**：保存设置成功后的合并只取服务端权威的 `color / colorIndex / pinnedAt` 等字段；若服务端图片未带内嵌数据而本地已有可用 `dataUrl`，保留本地图片数据。即使未来某个接口漏了 hydration，也不会再误报丢图。
+3. **旧轮询不能覆盖新状态**：后台轮询在应用 `/state` 前检查 `incomingRev <= revRef.current` 就丢弃；图片粘贴/设置提交期间也计入 `inFlight`，让轮询跳过/放弃陈旧响应。
+4. **语义区分**：只有 Host 明确返回 `missing: true`（文件真的读不到）才显示「图片文件找不到了」；仅有引用但数据尚未到达时显示「正在载入图片…」，不再把加载态说成丢文件。
+
+新增 `tests/host.test.mjs` 走真实 Host 路由注册：创建便签 → 上传 PNG → 连续调用 `/settings` 改主题/语言/阴影，断言每次返回的 `notes[].images[0].dataUrl` 与原始上传完全一致、`missing` 为空，并验证 `/state` 与 Agent `deepsticky_read` 仍能看到附件。
+
+### 新增：设置面板右上角明确的「保存 / Save」按钮
+
+设置不再是“点一下就悄悄写入”：
+
+- 打开设置时从当前**已保存**配置复制一份草稿。选主题、拨阴影、切换中文/English 都只改草稿；语言会即时预览整块设置面板，但磁盘 `settings`、全局配色与已保存语言**直到点保存才改变**。
+- 面板标题 `设置 / Settings` 同行右侧新增绿色 `✓ 保存 / ✓ Save` 按钮。有未保存改动时按钮文字后出现一颗小黄点提示；点击后把有差异的字段一次性提交 Host，保存期间显示 `保存中… / Saving…`，成功后关闭设置面板并弹 `设置已保存 / Settings saved`，主题全局换色、阴影、语言一起原子生效并落盘。
+- 不点保存直接点齿轮或按 `Esc` 关闭：草稿丢弃，已保存主题/语言/阴影完全不变；下次打开重新从已保存值开始。
+- 没有任何改动时点保存：直接收起面板，不发请求。
+- `data-settings-dirty="true|false"` 暴露草稿是否有改动，方便自动化验收。
+
+### v0.3.1 实机核对
+
+- 在真实带图便签（固定、423px 高、带荧光文本）上切换草稿主题：磁盘 `rev/settings` 未变，按钮出现黄点；关闭不保存后板面仍是已保存的冰川薄荷与中文。
+- 草稿切 English → Save：磁盘仅 `language` 变 `en`、`rev+1`，toast `Settings saved`，带图便签图片仍显示；重开设置的干净英文截图保存为 `docs/images/settings.png`。
+- 草稿选 Rainbow Candy → Save：磁盘 `themeId` 变 `rainbow`、六张便签按位换色、带图便签图片持续可见，无「missing」闪烁；随后草稿同时改回 `中文 + 冰川薄荷` → Save，磁盘恢复 `{themeId:"glacier",shadows:true,language:"zh"}`，图片文件 SHA-256 与升级前备份一致，插件重载后仍加载。验收结束把本机原有配置与附件原样保留。
 
 ## v0.3 更新内容
 
@@ -34,7 +66,7 @@ DeepSticky 把彩色纸条放进 DSH 右边的原生工作栏：随手贴下截�
 3. **阴影开关同时控制便签与新建按钮**  
    设置里的 `Note shadows / 便利贴阴影` 现在统一管理所有便签投影和标头的 `+ New / + 新建` 黄色按钮。打开时两者都有外投影；关闭时两者同时变平，只保留按钮内部的轻微高光边与颜色渐变。空状态和错误页复用同一个黄色按钮样式，也跟随开关。
 4. **设置里新增中文 / English 界面切换**  
-   设置面板新增 `Language / 界面语言` 分段选择：`中文` 与 `English`。点击即时切换整块 DeepSticky 面板：标题、计数、副标题、便签占位、日期（`Today 15:15 / 今天 15:15`）、保存状态、Pin/复制/删除提示、拖动高度无障碍说明、加粗/高亮按钮、设置全部标签、占位「Coming soon / 即将推出」、Toast 与错误提示。选择写入本机 `settings.language`，重载插件、重启应用后保留；只切换 DeepSticky 自己的界面，不改 DSH 宿主语言。
+   设置面板新增 `Language / 界面语言` 分段选择：`中文` 与 `English`。点击立即预览整块 DeepSticky 面板：标题、计数、副标题、便签占位、日期（`Today 15:15 / 今天 15:15`）、保存状态、Pin/复制/删除提示、拖动高度无障碍说明、加粗/高亮按钮、设置全部标签、占位「Coming soon / 即将推出」、Toast 与错误提示。**v0.3.1 起改为草稿预览，点「保存 / Save」后才写入 `settings.language` 并持久化**；重载插件、重启应用后保留；只切换 DeepSticky 自己的界面，不改 DSH 宿主语言。
 
 ## 功能说明
 
@@ -52,14 +84,15 @@ DeepSticky 把彩色纸条放进 DSH 右边的原生工作栏：随手贴下截�
 
 面板标题右侧、新建按钮左边是一枚齿轮。点击进入设置，再点齿轮或按 `Esc` 返回便签板：
 
-- **Global palette / 全局配色**：8 套主题色卡（名称 + 六颗色点），单选，当前主题带描边与勾；切换后所有已有便签立即换色，由 Host 在一次原子写中完成并落盘。
-- **Sticky-note shadows / 便利贴阴影**：开关，默认开启；同时作用于全部便签与 `+ New` 按钮，记住选择。
-- **Language / 界面语言**：`中文` / `English`，即时生效并记住选择。
+- **Global palette / 全局配色**：8 套主题色卡（名称 + 六颗色点），单选，当前主题带描边与勾；点击先改草稿，点右上角 `保存 / Save` 后所有已有便签一起换色，由 Host 在一次原子写中完成并落盘。
+- **Sticky-note shadows / 便利贴阴影**：草稿开关，默认开启；保存后同时作用于全部便签与 `+ New` 按钮，并记住选择。
+- **Language / 界面语言**：`中文` / `English`；选择后即时预览设置面板语言，点保存才生效并记住。
+- **保存 / Save**：标题行右侧绿色按钮。有改动时带小黄点；点击原子提交草稿并关闭面板、弹成功提示。直接关闭设置或按 `Esc` 视为放弃草稿。
 - **Paper / stickers / backdrop texture**：纸张纹理、贴画、背景纹理三项入口占位，各自标 `Coming soon / 即将推出`，本版不可操作。
 
 ### 全局主题与选色
 
-- 八套主题各六色；新建便签按当前主题的轮换指针取下一个颜色。每套主题的“下一张用什么颜色”指针仍然分别记住，但切换主题会立即重排全部已有便签。
+- 八套主题各六色；新建便签按当前主题的轮换指针取下一个颜色。每套主题的“下一张用什么颜色”指针仍然分别记住；保存新主题后会重排全部已有便签。
 - 每张便签保存 `color`（当前 HEX）与 `colorIndex`（0–5 色位）。例如彩虹糖第 1 色 `#FFE066` 的便签，切到深海玻璃后变成第 1 色 `#1B3A5F`；第 2 色 `#FFB3C6` 变成 `#2A9D8F`，以此类推。再切到高级灰时同样映射到 `#343A40`、`#6C757D`… 切回彩虹糖回到 `#FFE066`、`#FFB3C6`…（手动换过色位的便签跟随它最近的手动色位）。
 - 每张便签底部六颗颜色点只显示当前主题六色，点击即可在当前主题内换色。
 - 墨色自动：按纸色相对亮度计算，深色纸自动白字（`#FFFFFF`），浅色纸自动深墨（`#1F1B16`）；正文、时间、图标、工具、状态都随纸色切换。8 套主题中带白字的具体纸色见下表。
@@ -109,7 +142,7 @@ DeepSticky 把彩色纸条放进 DSH 右边的原生工作栏：随手贴下截�
 
 GitHub 宣传图统一使用 DeepSticky 自带 **English UI** 实机运行并截图；全部为右侧栏内容裁切（`docs/themes/` 保留八张 488×977 单图，`docs/images/` 保留下面这些概览与功能图）。
 
-| 设置面板：全局配色 · 阴影开关 · Language | 加粗 + 荧光高亮 |
+| 设置面板：全局配色 · 阴影开关 · Language · 保存 | 加粗 + 荧光高亮 |
 |---|---|
 | ![English settings](docs/images/settings.png) | ![Bold and highlight](docs/images/rich-formatting.png) |
 
@@ -181,19 +214,20 @@ DeepSticky/
 │   └── themes.js          8 套主题色表、旧色映射、colorSlotForHex、自动墨色
 ├── locale/
 │   ├── zh.json
-│   └── en.json            插件清单元数据（v0.3 描述）
+│   └── en.json            插件清单元数据（v0.3.1 描述）
 ├── docs/
 │   ├── images/            英文实机功能图、总览、左侧行
 │   └── themes/            8 套英文实机单张（488×977）
 └── tests/
-    └── store.test.mjs     Node 内置断言，无第三方依赖
+    ├── store.test.mjs     Node 内置断言：存储、迁移、全局色位与富文本
+    └── host.test.mjs      Host 路由回归：settings 响应保留已水合的图片 dataUrl
 ```
 
 ### 主要协议
 
 - **Client 入口**：`ctx.sidebarRightTabs.register` + `ctx.slots.register`（右侧面板、自定义标签标题）；`sidebar.panellist` 左侧固定入口捕获本行点击，调用 `ctx.sidebarRight.openTab/toggleExpanded`，不切主栏不弹窗。
 - **Host 传输**：`ctx.connection.fetch.register` 注册 `/api/deepsticky/{state,rev,create,update,settings,pin,addImages,trash,restore}`，仅 POST JSON、宿主认证、`Cache-Control: no-store`。
-- **设置**：`POST /api/deepsticky/settings` 接受 `themeId`（8 个合法 id）、`shadows`（boolean）、`language`（`zh` | `en`）；响应 `settings`、`recolored` 数量与当前活跃 `notes`（已按新主题重映射）。
+- **设置**：`POST /api/deepsticky/settings` 接受 `themeId`（8 个合法 id）、`shadows`（boolean）、`language`（`zh` | `en`）；响应 `settings`、`recolored` 数量与当前活跃 `notes`。v0.3.1 起路由先 `hydrate()` 每条返回便签，`notes[].images[].dataUrl` 必须与 `/state` 一样完整；Client 仅从设置草稿点「保存」时调用。
 - **全局换色**：`DeepStickyStore.updateSettings({themeId})` 遍历全部 `state.notes`（含 archived/trash），`note.color = newTheme.colors[note.colorIndex]`；不修改 `updatedAt`、Pin、高度、HTML；单次 `rev+1` 持久化。Client 先乐观重映射再以服务端结果校准，失败回滚设置与便签。
 - **创建/换色**：`create` 自动轮换或校验当前主题显式色，同时写入 `color` 与 `colorIndex`；`update.color` 同样校验当前主题并更新色位。
 - **界面语言**：Client 的 `tt()` 完全由 `settings.language` 选择 `ZH`/`EN` 字典，日期用 `Intl.DateTimeFormat('zh-CN'|'en-US')`，根节点带 `data-language`；不依赖宿主 locale 才能显示英文。
@@ -208,6 +242,7 @@ node --check lib/store.js
 node --check lib/themes.js
 node --check client.js
 node tests/store.test.mjs
+node tests/host.test.mjs
 ```
 
 `tests/store.test.mjs`（v3）覆盖：
@@ -219,20 +254,21 @@ node tests/store.test.mjs
 - HTML 白名单清洗（属性/事件/脚本/图片 XSS）、纯文本推导、格式保存与纯文本更新清除；
 - Pin 先后、新建不越顶、重复固定不动、取消再固定排末尾、重启保留、回收站拒绝 Pin、换主题固定便签一起换色；
 - 高度保存、96–900 夹取、恢复自适应、非法值拒绝；
+- `tests/host.test.mjs` 覆盖真实路由注册、创建、PNG 上传、连续 `/settings` 改主题/语言/阴影后的 `dataUrl` 完整性以及 Agent 读取；
 - 图片 PNG 解码、权限 `0600`、内容伪装拒绝、数量限制；
 - 并发创建与全局换色后轮换分配；磁盘重载一致；`version: 3` 持久化；损坏文件备份不覆盖；
 - v0.1 迁移到默认全局彩虹糖并按位换到 Gray；v0.2 混合旧色本子升级到 Deep Sea/Gray 的色位映射，写入 `colorIndex`。
 
 实机验收（DSH 桌面端 `0.3.0-rc.4`，Computer Use 操作真实窗口、截图与磁盘核对）覆盖并全部通过：
 
-- 中文设置切换 English 即时重绘全部标签、按钮、日期与状态；磁盘 `language: "en"`；中文/英文截图各一张。
-- 在设置点击 Deep Sea Glass：同一批 6 张文字的便签全部从彩虹糖六色换成深海玻璃六色，`rev+1`，磁盘 `colorIndex` 正确，关闭设置后实机图与落盘一致；切回或切主题均按位。
+- v0.3 时验证中文预览切 English 即时重绘全部标签、按钮、日期与状态；v0.3.1 改为草稿预览、保存后磁盘才写入 `language: "en"`，并有中文/英文带保存按钮截图。
+- v0.3 验证全局按位换色；v0.3.1 进一步在带真实附件的便签上以草稿→保存验证 Rainbow Candy/Glacier Mint 多次切换，图片始终可见，Host `settings` 响应 dataUrl 与磁盘附件一致。
 - Pin：未固定时所有 Pin 图标不可见；真实鼠标悬停/激活中间便签后出现空心 Pin、复制与删除；用 Host 固定 A、B 后刷新，A/B 顶部红色 Pinned 标贴 + 红底白色实心 Pin 常驻，未固定 C 仍隐藏。
 - 阴影：设置开时便签与 New 均有外投影；真实点击关闭后设置/磁盘 `shadows:false`，便签与 New 同时变平；重新打开恢复并留最终状态。
 - 拖动：英文单张便签由自然高度拖动到 `height: 264`，落盘；再次拖到 `310` 并重载，高度/正文/格式保留；`rich-formatting-en` 截图显示 310px 定高便签。
 - 富文本：英文便签内输入句子，选中 `bold the headline` 点击 Bold 保存为 `<b>`；选中 `highlight the key line` 点击高亮保存为 `<mark>`；重载后静态视图仍粗体+荧光；磁盘 `html = … <b>bold the headline</b>, <mark>highlight the key line</mark>`。
 - 八套主题在 English UI 下逐套加载 6 张便签实机截图，自动白字/深墨与色点选中环逐张可见。
-- 最终本地演示状态：`version: 3`、`rev: 1002`、`themeId: "rainbow"`、`shadows: true`、`language: "en"`，六张英文演示便签，`attachments/` 为空。
+- v0.3.1 保留真实用户数据：保存/放弃均不改变正文格式、Pin、高度或附件哈希；最终回到原来的 `中文 + 冰川薄荷 + 阴影开`，重载后图片仍加载。
 
 私有验收目录保存英文 8 张单图、总览、设置、Pin 三态、阴影对比、全局换主题前后、富文本与原始整窗口截图以及升级前数据备份；均不进入公开仓库。
 
@@ -241,7 +277,7 @@ node tests/store.test.mjs
 - **纹理类占位**：纸张纹理、贴画、背景纹理仍只是设置入口占位，未实现，也不影响配色主题。
 - **全局主题迁移的色位归并**：v0.2 只存 HEX 时无法区分同一 HEX 在不同主题的语义，v0.3 用“旧活动主题优先、旧色表色位”推断；跨旧主题混排的便签可能收拢到新主题同一色位，这是把多套旧色统一为全局主题的正常结果。升级后的下一次主题切换完全按 `colorIndex` 精确映射。
 - **每主题轮换**：换主题会重染全部旧便签，但不会消耗新主题的创建轮换指针；各主题指针独立保存。新建/手动换色都必须在当前主题六色内。
-- **语言范围**：只切 DeepSticky 自己的界面；DSH 左侧工具栏原生标签、聊天区与其他插件仍随宿主语言。默认新安装为中文；英文为完整内置字典但未做 RTL/其他语言。
+- **语言范围**：只切 DeepSticky 自己的界面；DSH 左侧工具栏原生标签、聊天区与其他插件仍随宿主语言。默认新安装为中文；英文为完整内置字典但未做 RTL/其他语言。设置中的语言是草稿预览，只有点保存才持久化。
 - **本地单机**：不云同步、不跨设备；不同步到其他浏览器 profile。
 - **Pin 可见性**：设计面向有悬停的桌面指针环境；触屏无 hover 时点击便签会进入编辑，但未固定 Pin 仍需键盘聚焦或外接鼠标悬停显示（固定后的便签不受影响，常驻可点）。
 - **富文本范围**：仅加粗（`<b>` 字重 800）、荧光高亮（`<mark>`）、换行/纯文本粘贴；不支持斜体/下划线/字体/字号/颜色/列表，撤销栈不跨重启保存。取消 B 或高亮会移除选区触及的整个同名包裹段。

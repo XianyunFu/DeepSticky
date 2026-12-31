@@ -59,12 +59,13 @@ window.__ModuleLoader__.load({
       createFailed: '新建失败：{error}',
       loading: '正在翻开便签本…', loadFailed: '便签本没能打开', loadHint: '本地数据没有丢失，可以再试一次。', retry: '重试',
       emptyTitle: '还没有便签', emptyAction: '新建第一张',
-      imageAlt: '便签里贴的图片', imagePreview: '查看图片', closeImage: '关闭大图', missingImage: '图片文件找不到了',
+      imageAlt: '便签里贴的图片', imagePreview: '查看图片', closeImage: '关闭大图', missingImage: '图片文件找不到了', imageLoading: '正在载入图片…',
       settingsOpen: '打开设置', settingsClose: '收起设置', settingsTitle: '设置',
       themeSection: '全局配色', themeHint: '全局生效 · 已创建的便签一起换色',
       shadowsLabel: '便利贴阴影', shadowsHint: '同时控制所有便签与「新建」按钮',
-      languageLabel: '界面语言', languageHint: '立即切换设置与便签界面，并记住选择',
+      languageLabel: '界面语言', languageHint: '即时预览界面语言，保存后记住选择',
       languageZh: '中文', languageEn: 'English',
+      saveSettings: '保存', settingsSaved: '设置已保存',
       comingSection: '纸张 / 贴画 / 背景纹理', comingSoon: '即将推出',
       comingPaper: '纸张纹理', comingSticker: '贴画', comingBackground: '背景纹理',
       settingsFailed: '设置没能保存：{error}',
@@ -96,12 +97,13 @@ window.__ModuleLoader__.load({
       createFailed: 'Could not create the note: {error}',
       loading: 'Opening your notebook…', loadFailed: 'The notebook could not be opened', loadHint: 'Your local data is safe. Try once more.', retry: 'Retry',
       emptyTitle: 'No notes yet', emptyAction: 'Make the first one',
-      imageAlt: 'Image pasted into a sticky note', imagePreview: 'Image preview', closeImage: 'Close image', missingImage: 'The image file is missing',
+      imageAlt: 'Image pasted into a sticky note', imagePreview: 'Image preview', closeImage: 'Close image', missingImage: 'The image file is missing', imageLoading: 'Loading image…',
       settingsOpen: 'Open settings', settingsClose: 'Close settings', settingsTitle: 'Settings',
-      themeSection: 'Global palette', themeHint: 'Applies everywhere · existing notes recolour too',
+      themeSection: 'Global palette', themeHint: 'Every note follows this palette',
       shadowsLabel: 'Sticky-note shadows', shadowsHint: 'Controls every note and the New button together',
-      languageLabel: 'Language', languageHint: 'Switches settings and notes instantly, remembered on this device',
+      languageLabel: 'Language', languageHint: 'Preview the UI instantly; Save remembers your choice',
       languageZh: '中文', languageEn: 'English',
+      saveSettings: 'Save', settingsSaved: 'Settings saved',
       comingSection: 'Paper / stickers / backdrop texture', comingSoon: 'Coming soon',
       comingPaper: 'Paper texture', comingSticker: 'Stickers', comingBackground: 'Backdrop texture',
       settingsFailed: 'Could not save settings: {error}',
@@ -276,12 +278,23 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
 /* ---------- settings panel ---------- */
 .ds-settings-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 64px 30px 26px;scrollbar-width:thin;scrollbar-color:rgba(145,182,204,.28) transparent;}
 .ds-settings-col{width:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:12px;}
-.ds-settings-heading{margin:0 0 2px;font-size:19px;line-height:26px;font-weight:600;letter-spacing:.3px;color:var(--dsw-alias-label-primary,#EEF6FA);}
+.ds-settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 2px;min-height:34px;}
+.ds-settings-heading{margin:0;font-size:19px;line-height:26px;font-weight:600;letter-spacing:.3px;color:var(--dsw-alias-label-primary,#EEF6FA);}
+.ds-save{appearance:none;-webkit-appearance:none;margin:0;border:0;height:32px;padding:0 14px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;
+  color:#fff;background:linear-gradient(180deg,#37AD78 0%,#2E9E6B 100%);font-family:inherit;font-size:13px;line-height:1;font-weight:650;letter-spacing:.2px;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 3px rgba(16,84,54,.25);transition:filter .12s ease,transform .12s ease,opacity .12s ease;}
+.ds-save:hover{filter:brightness(1.045);}
+.ds-save:active{transform:translateY(1px);}
+.ds-save:focus-visible{outline:2px solid var(--dsw-alias-label-primary,#EEF6FA);outline-offset:2px;}
+.ds-save:disabled{opacity:.66;cursor:default;filter:none;transform:none;}
+.ds-save.ds-dirty::after{content:'';width:6px;height:6px;border-radius:50%;background:#FFF2A6;box-shadow:0 0 0 1px rgba(70,50,0,.12);}
+.ds-save svg{display:block;flex:none;}
 .ds-set-card{display:flex;flex-direction:column;gap:11px;padding:14px 16px 15px;border-radius:14px;
   background:color-mix(in srgb,var(--dsw-alias-label-primary,#EEF6FA) 4.5%,transparent);
   box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--dsw-alias-label-primary,#EEF6FA) 10%,transparent);}
 .ds-set-caption{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:13.5px;line-height:20px;font-weight:600;letter-spacing:.25px;color:var(--dsw-alias-label-primary,#EEF6FA);}
-.ds-set-hint{font-size:11px;line-height:17px;font-weight:400;letter-spacing:.15px;color:var(--dsw-alias-label-tertiary,#7F9BAC);white-space:nowrap;}
+.ds-set-caption>span:first-child{flex:none;white-space:nowrap;}
+.ds-set-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:17px;font-weight:400;letter-spacing:.15px;color:var(--dsw-alias-label-tertiary,#7F9BAC);white-space:nowrap;}
 .ds-theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
 .ds-theme-card{appearance:none;-webkit-appearance:none;position:relative;margin:0;border:0;min-height:54px;padding:9px 12px 10px;border-radius:11px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;text-align:left;cursor:pointer;
   color:var(--dsw-alias-label-primary,#EEF6FA);
@@ -781,9 +794,14 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
     }
 
     // --------------------------------------------------------- settings view
-    function SettingsPanel({ t, settings, onTheme, onShadows, onLanguage }) {
+    function SettingsPanel({ t, settings, dirty, saving, onTheme, onShadows, onLanguage, onSave }) {
       return h('div', { className: 'ds-settings-col' },
-        h('h2', { className: 'ds-settings-heading' }, t('settingsTitle')),
+        h('div', { className: 'ds-settings-head' },
+          h('h2', { className: 'ds-settings-heading' }, t('settingsTitle')),
+          h('button', {
+            type: 'button', className: 'ds-save' + (dirty ? ' ds-dirty' : ''), disabled: saving,
+            title: t('saveSettings'), 'aria-label': t('saveSettings'), onClick: onSave,
+          }, h(CheckGlyph, { width: 12, height: 12, strokeWidth: 1.9 }), h('span', null, t(saving ? 'saving' : 'saveSettings')))),
         h('section', { className: 'ds-set-card', 'aria-label': t('themeSection') },
           h('div', { className: 'ds-set-caption' }, h('span', null, t('themeSection')), h('span', { className: 'ds-set-hint' }, t('themeHint'))),
           h('div', { className: 'ds-theme-grid', role: 'radiogroup', 'aria-label': t('themeSection') },
@@ -1084,9 +1102,11 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
               }, h(TrashGlyph)))),
           h('div', { className: 'ds-body' },
             note.images.length > 0 && h('div', { className: 'ds-media' },
-              note.images.map((image) => image.missing || !image.dataUrl
+              note.images.map((image) => image.missing
                 ? h('div', { key: image.id, className: 'ds-missing' }, h(WarnGlyph), h('span', null, t('missingImage')))
-                : h('button', {
+                : !image.dataUrl
+                  ? h('div', { key: image.id, className: 'ds-missing ds-image-loading', role: 'status' }, h('span', { className: 'ds-spin', 'aria-hidden': 'true' }), h('span', null, t('imageLoading')))
+                  : h('button', {
                     key: image.id, type: 'button', className: 'ds-thumb', title: t('imagePreview'), 'aria-label': t('imagePreview'), 'data-image': image.id,
                     onClick: (event) => { event.stopPropagation(); onOpenImage(image) },
                   }, h('img', { src: image.dataUrl, alt: t('imageAlt'), draggable: false })))),
@@ -1156,10 +1176,15 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
       const [reloadKey, setReloadKey] = useState(0)
       const [settings, setSettings] = useState(DEFAULT_SETTINGS)
       const [settingsOpen, setSettingsOpen] = useState(false)
+      const [draftSettings, setDraftSettings] = useState(DEFAULT_SETTINGS)
+      const [savingSettings, setSavingSettings] = useState(false)
 
       // DeepSticky's own language setting overrides the host locale for every
       // string in this pane: settings, notes, tooltips, dialogs and dates.
-      const language = settings.language === 'en' ? 'en' : 'zh'
+      // While the settings sheet is open its draft language previews instantly;
+      // nothing is persisted until the explicit Save button is pressed.
+      const language = (settingsOpen ? draftSettings.language : settings.language) === 'en' ? 'en' : 'zh'
+      const settingsDirty = draftSettings.themeId !== settings.themeId || draftSettings.shadows !== settings.shadows || draftSettings.language !== settings.language
       const tt = useCallback((key, params) => {
         const dict = language === 'en' ? EN : ZH
         const lookup = (name) => dict[name] !== undefined ? dict[name] : EN[name] !== undefined ? EN[name] : ZH[name] !== undefined ? ZH[name] : name
@@ -1176,6 +1201,7 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
       const inFlightRef = useRef(0)
       const mountedRef = useRef(true)
       const creatingRef = useRef(false)
+      const savingSettingsRef = useRef(false)
       const toastTimerRef = useRef(null)
       const toastRef = useRef(null)
       const activeIdRef = useRef(null)
@@ -1302,8 +1328,13 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
             if (Number(head.rev) === revRef.current) return
             const data = await api('state', {})
             if (cancelled || dirtyRef.current.size > 0 || inFlightRef.current > 0) return
+            const incomingRev = Number(data.rev) || 0
+            // A poll that started before an image upload / settings commit can
+            // resolve after it. Never let that stale, lower-revision snapshot
+            // overwrite newer hydrated notes.
+            if (incomingRev <= revRef.current) return
             const loaded = sortNotes(Array.isArray(data.notes) ? data.notes : [])
-            revRef.current = Number(data.rev) || 0
+            revRef.current = incomingRev
             applyNotes(loaded)
             if (data.settings) applySettings(data.settings)
             if (activeIdRef.current && !loaded.some((n) => n.id === activeIdRef.current)) setActiveId(null)
@@ -1424,6 +1455,8 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
             return { ...note, color: newTheme.colors[index], colorIndex: index }
           }))
         }
+        inFlightRef.current += 1
+        refreshSaving()
         try {
           const res = await api('settings', patch)
           if (Number.isFinite(res.rev)) revRef.current = Math.max(revRef.current, res.rev)
@@ -1432,7 +1465,31 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
             settingsRef.current = merged
             if (mountedRef.current) setSettings(merged)
           }
-          if (Array.isArray(res.notes)) applyNotes(sortNotes(res.notes))
+          if (Array.isArray(res.notes)) {
+            applyNotes((list) => {
+              const freshById = new Map(res.notes.map((note) => [note.id, note]))
+              const mergedList = list.map((local) => {
+                const fresh = freshById.get(local.id)
+                if (!fresh) return local
+                freshById.delete(local.id)
+                const localImages = Array.isArray(local.images) ? local.images : []
+                const freshImages = Array.isArray(fresh.images) ? fresh.images : []
+                const localReady = localImages.length > 0 && localImages.every((image) => image.dataUrl || image.missing)
+                const freshReady = freshImages.every((image) => image.dataUrl || image.missing)
+                return {
+                  ...local,
+                  color: fresh.color,
+                  colorIndex: fresh.colorIndex,
+                  pinnedAt: fresh.pinnedAt === undefined ? local.pinnedAt : fresh.pinnedAt,
+                  images: freshReady ? freshImages : localReady ? localImages : freshImages,
+                  updatedAt: Math.max(local.updatedAt || 0, fresh.updatedAt || 0),
+                }
+              })
+              for (const fresh of freshById.values()) mergedList.push(fresh)
+              return sortNotes(mergedList)
+            })
+          }
+          return true
         } catch (error) {
           if (settingsRef.current === next) {
             settingsRef.current = prev
@@ -1440,12 +1497,38 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
             if (themeChanged) applyNotes(previousNotes)
           }
           if (mountedRef.current) showToast(tt('settingsFailed', { error: error && error.message ? error.message : 'error' }))
+          return false
+        } finally {
+          inFlightRef.current -= 1
+          refreshSaving()
         }
-      }, [applyNotes, showToast, tt])
+      }, [applyNotes, refreshSaving, showToast, tt])
+
+      const saveSettings = useCallback(async () => {
+        if (savingSettingsRef.current) return
+        const persisted = settingsRef.current
+        const patch = {}
+        for (const key of ['themeId', 'shadows', 'language']) if (draftSettings[key] !== persisted[key]) patch[key] = draftSettings[key]
+        if (Object.keys(patch).length === 0) { setSettingsOpen(false); return }
+        savingSettingsRef.current = true
+        if (mountedRef.current) setSavingSettings(true)
+        const ok = await updateSettings(patch)
+        savingSettingsRef.current = false
+        if (!mountedRef.current) return
+        setSavingSettings(false)
+        if (ok) {
+          setSettingsOpen(false)
+          showToast(tt('settingsSaved'))
+        }
+      }, [draftSettings, showToast, tt, updateSettings])
 
       const toggleSettings = useCallback(() => {
         setSettingsOpen((open) => {
-          if (!open) { flushAll(); setActiveId(null) }
+          if (!open) {
+            flushAll(); setActiveId(null)
+            setDraftSettings({ ...settingsRef.current })
+            setSavingSettings(false); savingSettingsRef.current = false
+          }
           return !open
         })
       }, [flushAll])
@@ -1513,6 +1596,8 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
       const pasteFiles = useCallback(async (id, files) => {
         if (!files || files.length === 0) return
         if (mountedRef.current) showToast(tt('imagePasting'))
+        inFlightRef.current += 1
+        refreshSaving()
         try {
           const prepared = []
           for (const file of files) prepared.push(await prepareImage(file))
@@ -1525,8 +1610,11 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
           showToast(tt('imagePasted'))
         } catch (error) {
           if (mountedRef.current) showToast(tt('imagePasteFailed', { error: error && error.message ? error.message : 'error' }))
+        } finally {
+          inFlightRef.current -= 1
+          refreshSaving()
         }
-      }, [applyNotes, scheduleSave, showToast, tt])
+      }, [applyNotes, refreshSaving, scheduleSave, showToast, tt])
 
       const copyNote = useCallback(async (note) => {
         const text = note.text || ''
@@ -1586,10 +1674,11 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
       } else if (settingsOpen) {
         body = h('div', { className: 'ds-settings-scroll', 'data-ds-settings': 'true' },
           h(SettingsPanel, {
-            t: tt, settings,
-            onTheme: (themeId) => updateSettings({ themeId }),
-            onShadows: (shadows) => updateSettings({ shadows }),
-            onLanguage: (nextLanguage) => updateSettings({ language: nextLanguage }),
+            t: tt, settings: draftSettings, dirty: settingsDirty, saving: savingSettings,
+            onTheme: (themeId) => setDraftSettings((current) => ({ ...current, themeId })),
+            onShadows: (shadows) => setDraftSettings((current) => ({ ...current, shadows })),
+            onLanguage: (nextLanguage) => setDraftSettings((current) => ({ ...current, language: nextLanguage })),
+            onSave: saveSettings,
           }))
       } else if (notes.length === 0) {
         body = h('div', { className: 'ds-empty-state' },
@@ -1628,7 +1717,7 @@ body.ds-resizing-cursor,body.ds-resizing-cursor *{cursor:ns-resize!important;use
         h('img', { className: 'ds-lightbox-img', src: lightbox.src, alt: tt('imageAlt'), draggable: false }))
 
       const rootStyle = { '--ds-theme-first': theme.colors[0], '--ds-theme-first-ink': inkFor(theme.colors[0]).color }
-      return h('section', { className: 'ds-root', 'data-deepsticky': 'root', 'data-shadows': settings.shadows ? 'on' : 'off', 'data-theme': settings.themeId, 'data-language': language, 'data-settings-open': settingsOpen ? 'true' : 'false', 'aria-label': 'DeepSticky', style: rootStyle },
+      return h('section', { className: 'ds-root', 'data-deepsticky': 'root', 'data-shadows': settings.shadows ? 'on' : 'off', 'data-theme': settings.themeId, 'data-language': language, 'data-settings-open': settingsOpen ? 'true' : 'false', 'data-settings-dirty': settingsDirty ? 'true' : 'false', 'aria-label': 'DeepSticky', style: rootStyle },
         style, header, body, toastView, lightboxView)
     }
 
